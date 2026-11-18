@@ -18,6 +18,40 @@ export function Symbol({ type, params, live }: SymProps) {
           <path d="M0 20 H14 L18 11 L26 29 L34 11 L42 29 L50 11 L58 29 L62 20 H80" />
         </g>
       );
+    case 'varistor':
+      return (
+        <g {...S}>
+          <path d="M0 20 H14 L18 11 L26 29 L34 11 L42 29 L50 11 L58 29 L62 20 H80" />
+          <path d="M16 33 L64 7" strokeWidth={1.6} />
+        </g>
+      );
+    case 'ptc':
+      return (
+        <g {...S}>
+          <path d="M0 20 H16 M64 20 H80" />
+          <rect x={16} y={10} width={48} height={20} rx={2} fill="none" />
+          <path d="M22 30 L58 10" strokeWidth={1.6} />
+          <path d="M24 15 h6 M27 12 v6" strokeWidth={1.4} />
+        </g>
+      );
+    case 'fuse':
+      return (
+        <g {...S}>
+          <path d="M0 20 H22 M58 20 H80" />
+          <rect x={22} y={12} width={36} height={16} rx={3} fill="none" />
+          <path d="M26 20 H54" strokeWidth={1.6} />
+        </g>
+      );
+    case 'buzzer':
+      return (
+        <g {...S}>
+          <path d="M0 20 H25 M55 20 H80" />
+          <circle cx={40} cy={20} r={14} fill="currentColor" fillOpacity={0.12} />
+          <path d="M40 7 V33" strokeWidth={1.4} />
+          <path d="M60 11 a12 12 0 0 1 0 18" strokeWidth={1.4} />
+          <path d="M64 7 a17 17 0 0 1 0 26" strokeWidth={1.1} opacity={0.7} />
+        </g>
+      );
     case 'capacitor':
       return (
         <g {...S}>
@@ -89,6 +123,75 @@ export function Symbol({ type, params, live }: SymProps) {
         </g>
       );
     }
+    case 'tl431':
+      return (
+        <g {...S}>
+          <path d="M40 0 V18 M40 62 V80 M0 40 H26" />
+          <rect x={26} y={18} width={26} height={44} rx={4} fill="none" />
+          <path d="M33 44 H47 L40 54 Z" fill="currentColor" fillOpacity={0.2} />
+          <path d="M33 40 H47" strokeWidth={2.4} />
+        </g>
+      );
+    case 'relay':
+      return (
+        <g {...S}>
+          <path d="M0 20 H18 M0 60 H18" />
+          <rect x={18} y={14} width={20} height={52} rx={3} fill="none" />
+          <path d="M24 20 V60 M30 20 V60" strokeWidth={1.2} />
+          <path d="M38 40 H64" strokeDasharray="3 3" strokeWidth={1} opacity={0.5} />
+          <circle cx={66} cy={40} r={2.6} fill="currentColor" />
+          <path d="M100 40 H66 M66 40 L90 66" />
+          <circle cx={90} cy={12} r={2.6} />
+          <circle cx={90} cy={66} r={2.6} fill="currentColor" />
+          <path d="M100 10 H90 M100 70 H90" />
+        </g>
+      );
+    case 'motor':
+      return (
+        <g {...S}>
+          <path d="M0 20 H18 M62 20 H80" />
+          <circle cx={40} cy={20} r={18} />
+          <text x={40} y={20} textAnchor="middle" dominantBaseline="central" fontSize={17} fontWeight={700} fill="currentColor" stroke="none">M</text>
+        </g>
+      );
+    case 'seg7':
+      return (
+        <g stroke="currentColor" strokeWidth={7} strokeLinecap="round" fill="none">
+          <line x1={38} y1={18} x2={62} y2={18} />
+          <line x1={66} y1={23} x2={66} y2={47} />
+          <line x1={66} y1={53} x2={66} y2={77} />
+          <line x1={38} y1={82} x2={62} y2={82} />
+          <line x1={34} y1={53} x2={34} y2={77} />
+          <line x1={34} y1={23} x2={34} y2={47} />
+          <line x1={38} y1={50} x2={62} y2={50} />
+        </g>
+      );
+    case 'opto':
+      return (
+        <g {...S}>
+          <path d="M0 20 H16 V30 M0 60 H16 V44" />
+          <path d="M10 30 H22 L16 44 Z" fill="currentColor" fillOpacity={0.2} />
+          <path d="M10 44 H22" strokeWidth={2} />
+          <path d="M24 28 l7 -4 M27 24 h4 v4" strokeWidth={1} />
+          <path d="M24 38 l7 -4 M27 34 h4 v4" strokeWidth={1} />
+          <path d="M40 8 V72" strokeDasharray="3 4" strokeWidth={1} opacity={0.55} />
+          <circle cx={60} cy={40} r={16} strokeWidth={1.2} opacity={0.5} />
+          <path d="M80 20 V28 L58 34" />
+          <path d="M80 60 V52 L58 46" />
+          <path d="M58 28 V52" strokeWidth={3} />
+          <path d="M60 46 l-5 3 l7 2" fill="currentColor" stroke="none" />
+        </g>
+      );
+    case 'jfet':
+      return (
+        <g {...S}>
+          <path d="M0 40 H14" />
+          <path d="M14 34 L24 40 L14 46 Z" fill="currentColor" stroke="none" />
+          <path d="M24 16 V64" strokeWidth={3} />
+          <path d="M24 22 H40 V0" />
+          <path d="M24 58 H40 V80" />
+        </g>
+      );
     case 'nmos':
     case 'pmos': {
       const p = type === 'pmos';

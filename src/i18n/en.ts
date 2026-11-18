@@ -617,6 +617,55 @@ export const EN: Record<string, string> = {
   'Düğüm Etiketi': 'Net Label',
   'Aynı isimli etiketler kablo olmadan birbirine bağlıdır. Yapay zekâ düğümleri bu isimlerle görür.': 'Labels with the same name are connected without a wire. The AI sees nodes by these names.',
   Etiket: 'Label',
+  // ── v0.3 yeni bileşenler ──
+  'Buzzer / Hoparlör': 'Buzzer / Speaker',
+  'PTC Termistör': 'PTC Thermistor',
+  'Varistör (MOV)': 'Varistor (MOV)',
+  Sigorta: 'Fuse',
+  'Ses direnci': 'Impedance',
+  'Sıcaklık katsayısı α': 'Temperature coefficient α',
+  'Kenetleme gerilimi': 'Clamp voltage',
+  'Anma akımı': 'Rated current',
+  ATTI: 'BLOWN',
+  'Ses çıkaran yük (hoparlör/buzzer). Üzerinden akım geçtikçe ses verir; devrede direnç gibi görünür.':
+    'A load that makes sound (speaker/buzzer). It sounds as current flows; modeled as a resistor.',
+  'Sıcaklık arttıkça direnci artan termistör: R = R25·e^(α·(T−25)). Yumuşak başlatma (inrush) ve kendiliğinden sıfırlanan sigorta.':
+    'A thermistor whose resistance rises with temperature: R = R25·e^(α·(T−25)). Used for soft-start (inrush) and resettable fuses.',
+  'Metal oksit varistör: gerilim V_n’yi aşınca iletime geçip fazlalığı kırpar (çift yönlü). Ani aşırı gerilim koruması.':
+    'Metal-oxide varistor: conducts and clips the excess once the voltage exceeds V_n (bidirectional). Surge/overvoltage protection.',
+  'Akım anma değerini aşınca atar (açık devre olur) ve öyle kalır. Aşırı akım/kısa devre koruması.':
+    'Blows (goes open) once the current exceeds its rating and stays open. Overcurrent / short-circuit protection.',
+  'JFET (N-kanal)': 'JFET (N-channel)',
+  'Doyma akımı I_DSS': 'Saturation current I_DSS',
+  'Kısılma gerilimi V_P': 'Pinch-off voltage V_P',
+  'Jonksiyon FET (N-kanal, deplesyon): V_GS = 0 iken en çok iletir, negatif V_GS ile kısılır. Yüksek giriş empedanslı yükselteç. I_D = I_DSS·(1 − V_GS/V_P)².':
+    'Junction FET (N-channel, depletion): conducts most at V_GS = 0 and pinches off as V_GS goes negative. High input-impedance amplifier. I_D = I_DSS·(1 − V_GS/V_P)².',
+  'Gerilim Referansı (TL431)': 'Voltage Reference (TL431)',
+  'Ayarlanabilir şönt gerilim referansı. REF ucu dahili 2,495 V’a ulaşınca katottan anoda akım çeker; dışarıdaki R1–R2 bölücüsüyle istenen çıkış gerilimine (V = 2,495·(1+R1/R2)) regüle eder.':
+    'An adjustable shunt voltage reference. When the REF pin reaches the internal 2.495 V it sinks current from cathode to anode; an external R1–R2 divider sets the regulated output (V = 2.495·(1+R1/R2)).',
+  'Opto-kuplör': 'Optocoupler',
+  'Akım aktarım oranı (CTR)': 'Current transfer ratio (CTR)',
+  'Opto-kuplör (PC817 gibi): giriş LED’i ışıkla çıkış foto-transistörünü sürer; iki taraf galvanik olarak yalıtılmıştır. I_çıkış ≈ CTR·I_LED. Gürültülü/yüksek gerilimli tarafı mantık devresinden ayırır.':
+    'Optocoupler (e.g. PC817): the input LED drives the output phototransistor via light; the two sides are galvanically isolated. I_out ≈ CTR·I_LED. Isolates a noisy / high-voltage side from the logic.',
+  'DC Motor': 'DC Motor',
+  'Sargı direnci': 'Winding resistance',
+  'Zıt-EMK/tork sabiti': 'Back-EMF / torque constant',
+  'Sargı endüktansı': 'Winding inductance',
+  'Atalet momenti': 'Moment of inertia',
+  'Sürtünme katsayısı': 'Friction coefficient',
+  'Fırçalı DC motor: sargı direnci + endüktansı ve hıza bağlı zıt-EMK (E = Ke·ω). Dururken yüksek akım çeker, hızlandıkça akım düşer. Tork = Kt·I; ω atalet ve sürtünmeyle belirlenir.':
+    'Brushed DC motor: winding resistance + inductance and a speed-dependent back-EMF (E = Ke·ω). Draws high current at stall and less as it speeds up. Torque = Kt·I; ω is set by inertia and friction.',
+  'Röle (SPDT)': 'Relay (SPDT)',
+  'Bobin direnci': 'Coil resistance',
+  'Çekme akımı': 'Pull-in current',
+  'Bobin endüktansı': 'Coil inductance',
+  'ÇEKİLİ': 'ON',
+  boşta: 'idle',
+  'Elektromekanik röle: bobinden yeterli akım geçince (çekme akımı) elektromıknatıs kontağı çeker, COM ucu NC’den NO’ya geçer. Bobin endüktif olduğundan yanına serbest geçiş (flyback) diyodu şarttır.':
+    'Electromechanical relay: once enough current flows through the coil (pull-in current) the electromagnet pulls the contact, moving COM from NC to NO. The coil is inductive, so a flyback diode next to it is essential.',
+  '7-Segment Display': '7-Segment Display',
+  'Ortak katotlu 7-segment gösterge: a–g girişlerine uygulanan yüksek seviye (COM’a göre) ilgili segmenti yakar. BCD→7-segment kod çözücüyle rakam gösterir. (Bu modelde yüksek empedanslı okur, akım çekmez.)':
+    'Common-cathode 7-segment display: a HIGH level on an a–g input (relative to COM) lights that segment. Shows digits via a BCD→7-segment decoder. (In this model it reads with high impedance and draws no current.)',
   // ── PCB / şema pop-up ──
   'Şema': 'Schematic',
   PCB: 'PCB',

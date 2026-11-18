@@ -42,7 +42,18 @@ export type CompType =
   | 'logicin'
   | 'logicprobe'
   | 'dff'
-  | 'timer555';
+  | 'timer555'
+  // v0.3 ek bileşenler
+  | 'buzzer'
+  | 'ptc'
+  | 'varistor'
+  | 'fuse'
+  | 'jfet'
+  | 'tl431'
+  | 'opto'
+  | 'motor'
+  | 'relay'
+  | 'seg7';
 
 export type ParamValue = number | string | boolean;
 

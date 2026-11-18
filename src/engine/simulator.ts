@@ -592,6 +592,18 @@ class MOSFET extends Device {
   }
 }
 
+/** JFET (N-kanal, deplesyon): kare yasası MOSFET ile aynı formda — vth = V_P (işaretli, negatif), K = 2·I_DSS/V_P². Kapı akımı ihmal. */
+class JFET extends MOSFET {
+  constructor(el: CompiledElement) {
+    super(el, false);
+    const Vp = num(el.params.Vp, -4) || -4;
+    const Idss = Math.max(1e-9, num(el.params.Idss, 10e-3));
+    this.vth = Vp;
+    this.K = (2 * Idss) / (Vp * Vp);
+    this.lambda = Math.max(0, num(el.params.lambda, 0));
+  }
+}
+
 class Passive extends Device {
   stamp() {}
   currents() {
@@ -618,6 +630,10 @@ export function resistanceOf(el: CompiledElement): number {
       const T = num(p.temp, 25) + 273.15;
       return num(p.R25, 10e3) * Math.exp(num(p.B, 3950) * (1 / T - 1 / 298.15));
     }
+    case 'ptc':
+      return Math.max(1e-3, num(p.R25, 100) * Math.exp(num(p.alpha, 0.04) * (num(p.temp, 25) - 25)));
+    case 'buzzer':
+      return Math.max(1, num(p.R, 100));
     default:
       return num(p.R, 1000);
   }
@@ -627,6 +643,73 @@ class ResistorLike extends Resistor {
   constructor(el: CompiledElement) {
     super(el);
     this.g = 1 / Math.max(1e-6, resistanceOf(el));
+  }
+}
+
+/** Varistör (MOV): çift yönlü; V_n'yi aşınca sertçe iletir. İki zıt zener gibi simetrik üstel model. */
+class Varistor extends Device {
+  vs: number;
+  Is: number;
+  Gleak = 1e-9;
+  v = 0;
+  constructor(el: CompiledElement) {
+    super(el);
+    this.nonlinear = true;
+    const Vn = Math.max(0.5, num(el.params.Vn, 30));
+    this.vs = Vn / 10; // ölçek
+    this.Is = 1e-3 * Math.exp(-10); // v = V_n'de ≈ 1 mA (V_1mA noktası); yük altında biraz üstünde kenetler
+  }
+  iv(v: number): [number, number] {
+    const [ep, dep] = sexp(v / this.vs);
+    const [en, den] = sexp(-v / this.vs);
+    const i = this.Is * (ep - en) + this.Gleak * v;
+    const g = (this.Is / this.vs) * (dep + den) + this.Gleak;
+    return [i, g];
+  }
+  stamp(c: Ctx) {
+    const [a, b] = this.el.nets;
+    const vb = V(c.x, b);
+    const vraw = V(c.x, a) - vb;
+    const v = limStep(vraw, this.v, this.vs * 2);
+    if (Math.abs(v - vraw) > 1e-12) c.limited = true;
+    this.v = v;
+    const [I, g] = this.iv(v);
+    stampNL(c, [a, b], [I, -I], [[g, -g], [-g, g]], [vb + v, vb]);
+  }
+  currents(x: Float64Array) {
+    const [i] = this.iv(V(x, this.el.nets[0]) - V(x, this.el.nets[1]));
+    return [i, -i];
+  }
+  probe(x: Float64Array) {
+    return { vd: V(x, this.el.nets[0]) - V(x, this.el.nets[1]) };
+  }
+}
+
+/** Sigorta: akım anma değerini aşınca atar ve açık kalır (durum accept'te, adımlar arasında güncellenir). */
+class Fuse extends Device {
+  Irated: number;
+  Ron = 0.01;
+  blown = false;
+  constructor(el: CompiledElement) {
+    super(el);
+    this.Irated = Math.max(1e-3, num(el.params.Irated, 0.5));
+  }
+  private cond() {
+    return this.blown ? 1e-12 : 1 / this.Ron;
+  }
+  stamp(c: Ctx) {
+    addG(c, this.el.nets[0], this.el.nets[1], this.cond());
+  }
+  currents(x: Float64Array) {
+    const i = (V(x, this.el.nets[0]) - V(x, this.el.nets[1])) * this.cond();
+    return [i, -i];
+  }
+  accept(x: Float64Array, c: Ctx) {
+    super.accept(x, c);
+    if (!this.blown && Math.abs(this.cur[0]) > this.Irated) this.blown = true;
+  }
+  probe() {
+    return { blown: this.blown ? 1 : 0 };
   }
 }
 
@@ -937,6 +1020,197 @@ class Regulator extends Device {
   }
 }
 
+/** TL431 ayarlanabilir şönt referans (davranışsal): REF − anot > 2,495 V iken katottan anoda yüksek kazançla akım çeker. */
+class TL431 extends Device {
+  Vr = 2.495;
+  Imax = 0.1;
+  a = 400;
+  Gka = 1e-5;
+  constructor(el: CompiledElement) {
+    super(el);
+    this.nonlinear = true;
+  }
+  private sink(Vref: number, Va: number, Vk: number) {
+    const z = this.a * (Vref - Va - this.Vr);
+    const s = z > 40 ? 1 : z < -40 ? 0 : 1 / (1 + Math.exp(-z));
+    const ds = z > 40 || z < -40 ? 0 : s * (1 - s);
+    const dRef = this.Imax * this.a * ds;
+    return { Ika: this.Imax * s + this.Gka * (Vk - Va), dRef, dVk: this.Gka, dVa: -dRef - this.Gka };
+  }
+  stamp(c: Ctx) {
+    const [ref, anode, cathode] = this.el.nets;
+    addG(c, ref, anode, 1e-9); // REF ucu yüksek empedans
+    const Vref = V(c.x, ref);
+    const Va = V(c.x, anode);
+    const Vk = V(c.x, cathode);
+    const { Ika, dRef, dVk, dVa } = this.sink(Vref, Va, Vk);
+    stampNL(c, [ref, anode, cathode], [0, -Ika, Ika], [[0, 0, 0], [-dRef, -dVa, -dVk], [dRef, dVa, dVk]], [Vref, Va, Vk]);
+  }
+  currents(x: Float64Array) {
+    const [ref, anode, cathode] = this.el.nets;
+    const { Ika } = this.sink(V(x, ref), V(x, anode), V(x, cathode));
+    return [0, -Ika, Ika];
+  }
+  probe(x: Float64Array) {
+    return { vref: V(x, this.el.nets[0]) - V(x, this.el.nets[1]) };
+  }
+}
+
+/** Opto-kuplör: giriş LED'i, çıkış foto-transistörünü I_ce = CTR·I_LED·sat(V_ce) ile sürer; iki taraf galvanik yalıtımlı. */
+class OptoCoupler extends Device {
+  CTR: number;
+  vt = 2 * VT;
+  Is: number;
+  vcrit: number;
+  vd = 0;
+  Vsat = 0.15;
+  constructor(el: CompiledElement) {
+    super(el);
+    this.nonlinear = true;
+    this.CTR = Math.max(0.01, num(el.params.CTR, 0.5));
+    this.Is = 0.01 / Math.exp(1.2 / this.vt); // IR LED, Vf ≈ 1,2 V
+    this.vcrit = this.vt * Math.log(this.vt / (Math.SQRT2 * this.Is));
+  }
+  private out(Id: number, vce: number) {
+    const th = Math.tanh(vce / this.Vsat - 2); // V_ce ~0,3–0,6 V'ta doyumdan çıkar
+    const sat = 0.5 * (1 + th);
+    return { Ice: this.CTR * Id * sat, dVce: (this.CTR * Id * 0.5 * (1 - th * th)) / this.Vsat, dId: this.CTR * sat };
+  }
+  stamp(c: Ctx) {
+    const [a, k, col, em] = this.el.nets;
+    const x = c.x;
+    const Vk = V(x, k);
+    const vraw = V(x, a) - Vk;
+    const v = pnjlim(vraw, this.vd, this.vt, this.vcrit);
+    if (Math.abs(v - vraw) > 1e-12) c.limited = true;
+    this.vd = v;
+    const [ex, dex] = sexp(v / this.vt);
+    const Id = this.Is * (ex - 1);
+    const gd = (this.Is / this.vt) * dex + c.gmin;
+    stampNL(c, [a, k], [Id + c.gmin * v, -(Id + c.gmin * v)], [[gd, -gd], [-gd, gd]], [Vk + v, Vk]);
+    const Vc = V(x, col);
+    const Ve = V(x, em);
+    const { Ice, dVce, dId } = this.out(Id, Vc - Ve);
+    const dA = dId * gd;
+    stampNL(c, [a, k, col, em], [0, 0, Ice, -Ice], [[0, 0, 0, 0], [0, 0, 0, 0], [dA, -dA, dVce, -dVce], [-dA, dA, -dVce, dVce]], [V(x, a), Vk, Vc, Ve]);
+  }
+  currents(x: Float64Array) {
+    const [a, k, col, em] = this.el.nets;
+    const [ex] = sexp((V(x, a) - V(x, k)) / this.vt);
+    const Id = this.Is * (ex - 1);
+    const { Ice } = this.out(Id, V(x, col) - V(x, em));
+    return [Id, -Id, Ice, -Ice];
+  }
+  probe(x: Float64Array) {
+    const [ex] = sexp((V(x, this.el.nets[0]) - V(x, this.el.nets[1])) / this.vt);
+    return { iled: this.Is * (ex - 1) };
+  }
+}
+
+/** Fırçalı DC motor: sargı R+L ile seri, hıza bağlı zıt-EMK (E = Ke·ω). ω atalet/sürtünmeyle her adımda güncellenir (Kt = Ke, SI). */
+class DCMotor extends Device {
+  R: number;
+  L: number;
+  Ke: number;
+  J: number;
+  B: number;
+  w = 0;
+  i1 = 0;
+  constructor(el: CompiledElement) {
+    super(el);
+    this.branches = 1;
+    this.R = Math.max(1e-3, num(el.params.R, 1.5));
+    this.L = Math.max(1e-9, num(el.params.L, 0.5e-3));
+    this.Ke = num(el.params.Ke, 0.015);
+    this.J = Math.max(1e-9, num(el.params.J, 2e-5));
+    this.B = Math.max(1e-12, num(el.params.B, 5e-5));
+  }
+  stamp(c: Ctx) {
+    const [a, b] = this.el.nets;
+    const k = this.b0;
+    addA(c, a - 1, k, 1);
+    addA(c, b - 1, k, -1);
+    addA(c, k, a - 1, 1);
+    addA(c, k, b - 1, -1);
+    const Ldt = c.mode === 'tran' ? this.L / c.dt : 0;
+    addA(c, k, k, -(this.R + Ldt));
+    c.b[k] += this.Ke * this.w - Ldt * this.i1;
+  }
+  currents(x: Float64Array) {
+    const i = x[this.b0];
+    return [i, -i];
+  }
+  accept(x: Float64Array, c: Ctx) {
+    super.accept(x, c);
+    const i = x[this.b0];
+    if (c.mode === 'tran') this.w += (c.dt * (this.Ke * i - this.B * this.w)) / this.J;
+    this.i1 = i;
+  }
+  initHistory(x: Float64Array) {
+    this.i1 = x[this.b0];
+  }
+  probe() {
+    return { w: this.w, rpm: (this.w * 60) / (2 * Math.PI) };
+  }
+}
+
+/** Elektromekanik röle: bobin R+L; akım çekme eşiğini aşınca COM, NC'den NO'ya geçer (bırakma histerezisiyle). Durum accept'te güncellenir. */
+class Relay extends Device {
+  Rc: number;
+  L: number;
+  Ipull: number;
+  Idrop: number;
+  energized = false;
+  i1 = 0;
+  constructor(el: CompiledElement) {
+    super(el);
+    this.branches = 1;
+    this.Rc = Math.max(1, num(el.params.Rcoil, 200));
+    this.L = Math.max(1e-9, num(el.params.L, 0.5));
+    this.Ipull = Math.max(1e-4, num(el.params.Ipull, 0.04));
+    this.Idrop = 0.5 * this.Ipull;
+  }
+  stamp(c: Ctx) {
+    const [c1, c2, no, com, nc] = this.el.nets;
+    const k = this.b0;
+    addA(c, c1 - 1, k, 1);
+    addA(c, c2 - 1, k, -1);
+    addA(c, k, c1 - 1, 1);
+    addA(c, k, c2 - 1, -1);
+    const Ldt = c.mode === 'tran' ? this.L / c.dt : 0;
+    addA(c, k, k, -(this.Rc + Ldt));
+    c.b[k] += -Ldt * this.i1;
+    const on = 1e3;
+    const off = 1e-12;
+    addG(c, com, no, this.energized ? on : off);
+    addG(c, com, nc, this.energized ? off : on);
+  }
+  currents(x: Float64Array) {
+    const [c1, c2, no, com, nc] = this.el.nets;
+    void c1;
+    void c2;
+    const Ic = x[this.b0];
+    const on = 1e3;
+    const off = 1e-12;
+    const ino = (V(x, no) - V(x, com)) * (this.energized ? on : off);
+    const inc = (V(x, nc) - V(x, com)) * (this.energized ? off : on);
+    return [Ic, -Ic, ino, -(ino + inc), inc];
+  }
+  accept(x: Float64Array, c: Ctx) {
+    super.accept(x, c);
+    const Ic = Math.abs(x[this.b0]);
+    if (!this.energized && Ic > this.Ipull) this.energized = true;
+    else if (this.energized && Ic < this.Idrop) this.energized = false;
+    this.i1 = x[this.b0];
+  }
+  initHistory(x: Float64Array) {
+    this.i1 = x[this.b0];
+  }
+  probe() {
+    return { energized: this.energized ? 1 : 0 };
+  }
+}
+
 // ── Lojik (5 V CMOS benzeri, davranışsal) ──
 const VDD = 5;
 const VTH = 2.5;
@@ -1153,15 +1427,24 @@ function makeDevice(el: CompiledElement): Device | null {
       return new MOSFET(el, false);
     case 'pmos':
       return new MOSFET(el, true);
+    case 'jfet':
+      return new JFET(el);
     case 'multimeter':
       return String(p.mode).endsWith('A') ? new Ammeter(el) : new Passive(el);
     case 'scope':
     case 'logicprobe':
+    case 'seg7':
       return new Passive(el);
     case 'lamp':
     case 'ldr':
     case 'ntc':
+    case 'ptc':
+    case 'buzzer':
       return new ResistorLike(el);
+    case 'varistor':
+      return new Varistor(el);
+    case 'fuse':
+      return new Fuse(el);
     case 'button':
       return new Button(el);
     case 'pot':
@@ -1189,6 +1472,14 @@ function makeDevice(el: CompiledElement): Device | null {
       return new OpAmp(el);
     case 'reg78':
       return new Regulator(el);
+    case 'tl431':
+      return new TL431(el);
+    case 'opto':
+      return new OptoCoupler(el);
+    case 'motor':
+      return new DCMotor(el);
+    case 'relay':
+      return new Relay(el);
     case 'and':
     case 'or':
     case 'not':
