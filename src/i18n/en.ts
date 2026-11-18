@@ -666,4 +666,23 @@ export const EN: Record<string, string> = {
   '7-Segment Display': '7-Segment Display',
   'Ortak katotlu 7-segment gösterge: a–g girişlerine uygulanan yüksek seviye (COM’a göre) ilgili segmenti yakar. BCD→7-segment kod çözücüyle rakam gösterir. (Bu modelde yüksek empedanslı okur, akım çekmez.)':
     'Common-cathode 7-segment display: a HIGH level on an a–g input (relative to COM) lights that segment. Shows digits via a BCD→7-segment decoder. (In this model it reads with high impedance and draws no current.)',
+  // ── PCB / şema pop-up ──
+  'Şema': 'Schematic',
+  PCB: 'PCB',
+  Ratsnest: 'Ratsnest',
+  'Baskı (silk)': 'Silkscreen',
+  'Net renkleri': 'Net colors',
+  'zemin bakırı': 'ground pour',
+  'İzler': 'Traces',
+  'Zemin düzlemi': 'Ground plane',
+  sinyal: 'signal',
+  'GND düzlemi': 'ground plane',
+  'F.Cu (kırmızı): sinyal izleri 45° yönlendirildi. B.Cu (teal): GND zemin düzlemi — delikli pad’ler her iki katmana da iner.':
+    'F.Cu (red): signal traces routed at 45°. B.Cu (teal): GND ground plane — through-hole pads reach both layers.',
+  'PCB ve şema görünümü (pop-up)': 'PCB and schematic view (pop-up)',
+  'Devre boş — önce paletten eleman ekle ya da hazır bir deney aç.': 'The circuit is empty — add a component from the palette or open a ready-made experiment first.',
+  'Pad’ler pin konumlarında; ince kesik çizgiler aynı net’teki pad’leri gösterir (ratsnest). GND zemin bakırı olduğundan çizilmez.':
+    'Pads sit at the pin positions; the thin dashed lines link pads on the same net (ratsnest). GND is a ground pour, so it is not drawn.',
+  'Baskıya uygun temiz şema. SVG/PNG olarak indirip çıktı alabilir ya da sunumda kullanabilirsin.':
+    'A clean, print-ready schematic. Download it as SVG/PNG to print or use in a presentation.',
 };
